@@ -4,6 +4,7 @@ Superset configuration for TechAid: https://superset.communitytechaid.org.uk/
 
 - `Dockerfile`: the official image plus the Postgres driver, the OAuth client and our config.
 - `superset_config.py`: Auth0 sign-in, the Auth0 role to Superset role mapping, and security headers.
+- `head_custom_extra.html`: words the login button "Sign in with your CTA account".
 - `filters.py`: replaces an upstream file so that people who can access all queries see every saved query.
 
 ## Deploying
