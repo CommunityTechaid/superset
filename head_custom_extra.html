@@ -1,0 +1,8 @@
+{# Superset includes this file in the head of every page (an official customisation point).
+   Superset words the login button from the provider's name, "Sign in with Auth0", and that name is also
+   in the address Auth0 returns to, so only the visible words are changed here. If a new version changes
+   the button, it goes back to the original words and still works. #}
+<style>
+  a[href^="/login/auth0"] > span { display: none; }
+  a[href^="/login/auth0"]::after { content: "Sign in with your CTA account"; }
+</style>
