@@ -1,11 +1,10 @@
-FROM apache/superset:3.0.0
-# Switching to root to install the required packages
+FROM apache/superset:6.1.0
 USER root
-# Find which driver you need based on the analytics database
-# you want to connect to here:
-# https://superset.incubator.apache.org/installation.html#database-dependencies
-RUN pip install psycopg2 flask_oauthlib Authlib gsheetsdb
-# Switching back to using the `superset` user
+# The base image is "lean": database drivers and the OAuth client are ours to add.
+# It manages Python packages with uv in /app/.venv (plain pip would install outside it).
+RUN uv pip install --no-cache psycopg2-binary Authlib
 COPY superset_config.py /app/pythonpath/
+# Lets anyone who can access all queries see every saved query, not just their own.
+# This replaces an upstream file, so re-diff it whenever the base image changes.
 COPY filters.py /app/superset/queries/saved_queries/
 USER superset
