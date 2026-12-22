@@ -1,8 +1,10 @@
 import os
-from flask_appbuilder.security.manager import AUTH_DB, AUTH_LDAP, AUTH_OAUTH
+from flask_appbuilder.security.manager import AUTH_OAUTH
 from superset.security import SupersetSecurityManager
 import logging
 
+# Auth0 role -> Superset roles. Applied at every login (AUTH_ROLES_SYNC_AT_LOGIN below), so a role
+# removed in Auth0 is removed here too.
 AUTH_ROLES_MAPPING = {
     "ADMINISTRATOR": ["Alpha", "sql_lab", "LAMBETH_TECHAID"],
     "METRICS_USER": ["Gamma", "sql_lab", "LAMBETH_TECHAID"],
@@ -25,43 +27,13 @@ logger = logging.getLogger('auth0_login')
 # Also note that when Gamma users look at the dashboards and slices list view, they will only see the objects that they have access to.
 
 class CustomSsoSecurityManager(SupersetSecurityManager):
-    def __init__(self, appbuilder):
-      super(SupersetSecurityManager, self).__init__(appbuilder)
-      app = self.appbuilder.get_app
-      app.config.setdefault("AUTH_ROLES_MAPPING", {})
-
-    def get_roles_from_keys(self, user_role_keys):
-      """
-      Construct a list of FAB role objects, using AUTH_ROLES_MAPPING
-      to map from a provided list of keys to the true FAB role names.
-      :param user_role_keys: the list of keys
-      :return: a list of RoleModelView
-      """
-      _roles = []
-      _user_role_keys = set(user_role_keys)
-      for role_key, role_names in self.auth_roles_mapping.items():
-          if role_key in _user_role_keys:
-              for role_name in role_names:
-                fab_role = self.find_role(role_name)
-                if fab_role:
-                    _roles.append(fab_role)
-                else:
-                    logger.warning(
-                        "Can't find role specified in AUTH_ROLES_MAPPING: {0}".format(
-                            role_name
-                        )
-                    )
-      return  list(dict.fromkeys(_roles))
-
     def oauth_user_info(self, provider, response=None):
         if provider == 'auth0':
-            res = self.appbuilder.sm.oauth_remotes[provider].get('https://techaid-auth.eu.auth0.com/userinfo')
+            res = self.oauth_remotes[provider].get('https://techaid-auth.eu.auth0.com/userinfo')
             if res.status_code != 200:
-                logger.error('Failed to obtain user info: %s', res.data)
+                logger.error('Failed to obtain user info: %s', res.status_code)
                 return {}
             me = res.json()
-            logger.debug(" user_data: %s", me)
-            prefix = 'Superset'
             return {
                 'username' : me.get('email'),
                 'name' : me.get('name') or me.get('nickname'),
@@ -70,42 +42,21 @@ class CustomSsoSecurityManager(SupersetSecurityManager):
                 'first_name': 'Community',
                 'last_name': 'TechAid',
                 'avatar_url': me.get('picture'),
-                'role_keys': me.get('https://communitytechaid.org.uk/roles')
+                'role_keys': me.get('https://communitytechaid.org.uk/roles') or []
             }
-
-    @property
-    def auth_roles_mapping(self):
-      return self.appbuilder.get_app.config["AUTH_ROLES_MAPPING"]
-
-    def auth_user_oauth(self, userinfo):
-      user = super(SupersetSecurityManager, self).auth_user_oauth(userinfo)
-      if user:
-        user_role_objects = []
-        if len(self.auth_roles_mapping) > 0:
-            user_role_keys = userinfo.get("role_keys", [])
-            user_role_objects += self.get_roles_from_keys(user_role_keys)
-        if self.auth_user_registration:
-            user_role_objects += [self.find_role(self.auth_user_registration_role)]
-        logger.debug(
-            "Calculated roles for user: {0} as: {1}".format(
-                userinfo["username"], user_role_objects
-            )
-        )
-
-        user.roles = user_role_objects
-        self.update_user_auth_stat(user)
-
-      return user
+        return {}
 
 
 CUSTOM_SECURITY_MANAGER = CustomSsoSecurityManager
 
 ROW_LIMIT = 5000
 SECRET_KEY = os.environ['SECRET_KEY']
-SQLALCHEMY_DATABASE_URI = 'postgres://'+os.environ['POSTGRES_USER']+':'+os.environ['POSTGRES_PASSWORD']+'@'+os.environ['POSTGRES_URL']
-AUTH_USER_REGISTRATION = True 
+SQLALCHEMY_DATABASE_URI = 'postgresql://'+os.environ['POSTGRES_USER']+':'+os.environ['POSTGRES_PASSWORD']+'@'+os.environ['POSTGRES_URL']
+AUTH_USER_REGISTRATION = True
+AUTH_ROLES_SYNC_AT_LOGIN = True
 PREFERRED_URL_SCHEME = 'https'
 ENABLE_PROXY_FIX = True
+SESSION_COOKIE_SECURE = True
 
 AUTH_TYPE = AUTH_OAUTH
 OAUTH_PROVIDERS = [{
@@ -144,6 +95,7 @@ TALISMAN_CONFIG = {
             "'self'",
             "https://api.mapbox.com",
             "https://events.mapbox.com",
+            "https://tile.openstreetmap.org",
         ],
         "object-src": "'none'",
         "style-src": [
@@ -154,5 +106,5 @@ TALISMAN_CONFIG = {
     },
     "content_security_policy_nonce_in": ["script-src"],
     "force_https": False,
-    "session_cookie_secure": False,
+    "session_cookie_secure": True,
 }

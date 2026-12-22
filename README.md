@@ -1,17 +1,32 @@
-# superset 
+# superset
 
-Superset configuration for techaid https://superset.communitytechaid.org.uk/
+Superset configuration for TechAid: https://superset.communitytechaid.org.uk/
 
-## install 
+- `Dockerfile`: the official image plus the Postgres driver, the OAuth client and our config.
+- `superset_config.py`: Auth0 sign-in, the Auth0 role to Superset role mapping, and security headers.
+- `filters.py`: replaces an upstream file so that people who can access all queries see every saved query.
 
-```bash
-# After initial configuration 
-# Migrate local DB to latest
- docker exec -it superset superset db upgrade
+## Deploying
 
-# Setup roles 
-docker exec -it superset superset init
+Merging to `main` builds an image and deploys it to `superset-testing`. Run the
+`promote to production` workflow to point `superset-production` at the image testing is running.
 
-# Load examples 
-docker exec -it superset superset load_examples
-```
+## Changing the Superset version
+
+A new version usually changes Superset's own metadata database. Neither deploy does that for you.
+For each environment, testing first:
+
+1. Back up the metadata database (`superset_uat` or `superset_prod`) with `pg_dump`.
+2. Re-diff `filters.py` against the new version's `superset/queries/saved_queries/filters.py`.
+3. Using the new image, with the environment's own `SECRET_KEY` and `POSTGRES_*` values, run:
+
+   ```bash
+   superset db upgrade
+   superset init
+   ```
+
+4. Deploy (testing) or promote (production) straight away: the old version may not work on the
+   upgraded database.
+
+To roll back, restore the backup and point the app at the previous image. Changing the image alone
+is not enough.
