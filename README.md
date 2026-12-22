@@ -17,15 +17,17 @@ A new version usually changes Superset's own metadata database. Neither deploy d
 For each environment, testing first:
 
 1. Back up the metadata database (`superset_uat` or `superset_prod`) with `pg_dump`.
-2. Re-diff `filters.py` against the new version's `superset/queries/saved_queries/filters.py`.
-3. Using the new image, with the environment's own `SECRET_KEY` and `POSTGRES_*` values, run:
+2. Check that the environment's own login (`superset_uat` or `superset_prod`) owns the tables in it,
+   or the upgrade can't alter them.
+3. Re-diff `filters.py` against the new version's `superset/queries/saved_queries/filters.py`.
+4. Using the new image, with the environment's own `SECRET_KEY` and `POSTGRES_*` values, run:
 
    ```bash
    superset db upgrade
    superset init
    ```
 
-4. Deploy (testing) or promote (production) straight away: the old version may not work on the
+5. Deploy (testing) or promote (production) straight away: the old version may not work on the
    upgraded database.
 
 To roll back, restore the backup and point the app at the previous image. Changing the image alone
