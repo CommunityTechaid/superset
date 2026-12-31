@@ -1,4 +1,5 @@
 import os
+from flask import redirect, request
 from flask_appbuilder.security.manager import AUTH_OAUTH
 from superset.security import SupersetSecurityManager
 import logging
@@ -108,3 +109,14 @@ TALISMAN_CONFIG = {
     "force_https": False,
     "session_cookie_secure": True,
 }
+
+
+def redirect_old_sqllab_address(app):
+    """Superset 6 moved SQL Lab from /superset/sqllab/ to /sqllab/. Keep old bookmarks working."""
+    @app.route('/superset/sqllab/')
+    def old_sqllab_address():
+        query = request.query_string.decode()
+        return redirect('/sqllab/' + ('?' + query if query else ''))
+
+
+FLASK_APP_MUTATOR = redirect_old_sqllab_address
